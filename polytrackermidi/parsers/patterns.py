@@ -271,41 +271,28 @@ class Track:
 
         return Track(length=pattern_length, steps=steps)
 
+import logging
 
 class Pattern:
-
     OFFSET_START = 0x1c
-    OFFSET_END = 0x1824
-    NUMBER_OF_TRACKS = 8
 
-    def __init__(self, tracks: List[Track]):
+    def __init__(self, tracks: List['Track']):
         self.tracks = tracks
 
-        if len(tracks) != Pattern.NUMBER_OF_TRACKS:
-            raise ValueError(f"Pattern must have {Pattern.NUMBER_OF_TRACKS} tracks, got only {len(tracks)}")
-
     def __str__(self):
-        # TODO: add vertical printing option for easy comparision with actual tracker output
         result = ""
-        i = 1
-        for track in self.tracks:
+        for i, track in enumerate(self.tracks, 1):
             result += f"Track {i}: {track}\n"
-            i+=1
-
         return result
 
     def render_as_table(self):
-        """
-        Prints pattern tracks vertically in a similar
-        way the actual tracker does it
-        :return:
-        """
+        num_tracks = len(self.tracks)
         result = []
 
-        header_items = [f"Track {x+1}".center(21) for x in range(Pattern.NUMBER_OF_TRACKS)]
+        header_items = [f"Track {x+1}".center(21) for x in range(num_tracks)]
         result.append(" | ".join(header_items) + " ")
 
-        for i in range(self.tracks[0].length):  # all track lengths are the same as of firmware 1.5
+        for i in range(self.tracks[0].length): 
             line_data = []
             for track in self.tracks:
                 line_data.append(str(track.steps[i].render_as_table_cell()))
@@ -314,26 +301,23 @@ class Pattern:
 
         return str("\n".join(result))
 
-
     @staticmethod
     def from_bytes(data: bytes):
+        payload_len = Track.PAYLOAD_LENGTH
+        num_tracks = len(data) // payload_len
+        trailing_bytes_count = len(data) % payload_len
 
-        expected_length = Pattern.OFFSET_END - Pattern.OFFSET_START # 6152 or 769*8 just for sanity check
-
-        if len(data) != expected_length:
-            raise ValueError(f"Expected pattern data {expected_length} bytes long, got {len(data)} instead")
-
-        # sanity check
-        if len(data) / Track.PAYLOAD_LENGTH != Pattern.NUMBER_OF_TRACKS:
-            raise ValueError(f"Internal Error: Tracks payload length does not divide by {Pattern.NUMBER_OF_TRACKS}.")
+        if trailing_bytes_count > 0:
+            trailing_bytes = data[-trailing_bytes_count:]
+            logging.debug(f"Identified {trailing_bytes_count} trailing bytes at EOF: {trailing_bytes.hex()}")
+            if trailing_bytes_count != 4:
+                logging.warning(f"Unexpected trailing byte count. Expected 4 (CRC32), got {trailing_bytes_count}.")
 
         tracks = []
 
-        for i in range(Pattern.NUMBER_OF_TRACKS):
-
-            start_offset = i*Track.PAYLOAD_LENGTH
-            end_offset = (i+1)*Track.PAYLOAD_LENGTH
-
+        for i in range(num_tracks):
+            start_offset = i * payload_len
+            end_offset = (i + 1) * payload_len
             tracks.append(Track.from_bytes(data[start_offset:end_offset]))
 
         return Pattern(tracks=tracks)
@@ -341,13 +325,11 @@ class Pattern:
 
 class PatternParser:
     """
-    Parser for Polyend Tracker pattern *.mtp filtes
+    Parser for Polyend Tracker pattern *.mtp files
     """
     def __init__(self, filename: str):
-
         self.filename = filename
 
     def parse(self) -> Pattern:
         with open(self.filename, "rb") as f:
-
-            return Pattern.from_bytes(f.read()[Pattern.OFFSET_START:Pattern.OFFSET_END])
+            return Pattern.from_bytes(f.read()[Pattern.OFFSET_START:])

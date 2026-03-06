@@ -59,9 +59,13 @@ if uploaded_file is not None:
                             rel_path = os.path.relpath(abs_path, root_dir)
                             zf.write(abs_path, rel_path)
             
+            original_name = uploaded_file.name
+            base_name = os.path.splitext(original_name)[0]
+            dynamic_filename = f"{base_name}_convertedmidi.zip"
+            
             st.download_button(
                 label="⬇️ Download MIDI Files (ZIP)",
                 data=output_zip_buffer.getvalue(),
-                file_name="converted_midi.zip",
+                file_name=dynamic_filename,
                 mime="application/zip"
             )

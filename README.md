@@ -1,52 +1,42 @@
-# Polyend Tracker MIDI Export (Dockerized & Patched)
+# 🎹 Polyend Tracker to MIDI Converter (12-Track / Chord FX Edition)
 
-> 🎹 **Context:** This is a specialized fork designed to run as a Docker Container with a Web Interface. It includes critical fixes for **Firmware 1.6+** headers and specific **"Orphan Note-Off"** crashes.
+> 🤖 **Context:** This is a specialized fork designed to run as a Docker Container with a Web Interface. It translates Polyend Tracker project files (`.mt`) and pattern files (`.mtp`) into standard MIDI files (`.mid`).
+> 
+> The original architecture was created by [DataGreed](https://github.com/DataGreed/polyendtracker-midi-export).
 
-> The original code was created by [DataGreed](https://github.com/DataGreed/polyendtracker-midi-export).
+## 👽 Disclaimer: AI-Assisted Development ("Vibecoding")
+This project is a result of **Vibecoding**.
+* **The Code:** All patches, Docker configurations, and the web interface were written by Google Gemini (Pro model).
+* **The Maintainer:** A musician fond of the original tool who stepped in to help fix it, combining domain knowledge with AI collaboration.
+* **The Process:** The Maintainer provided the crash logs, hex data reverse-engineering, and workflow context. The AI analyzed the stack traces, mapped the payloads, and generated the patches. 
 
-## 🤖 Disclaimer: AI-Assisted Development
-This project is a result of **"Vibecoding"**.
-* **The Code:** All patches, Docker configurations, and the web interface were written by **Google Gemini (Pro model)**.
-* **The Maintainer:** A musician that was fond of the original tool and wanted to help fix it, but has no other experience with Python other than copy-pasting YAML code into his Home Assistant instance 🤓.
-* **The Process:** The Maintainer provided the initial problem, crash logs, testing, and workflow context. The AI analyzed the stack traces and generated the patches and treated the maintainer like a fool that doesn't know what hes doing every now and then. 
+*If the code looks unconventional, blame the AI. If it works perfectly, credit the collaboration.*
 
-*If the code looks unconventional, blame the AI. If it works perfectly, credit the collaboration.* 
-
-## 🚀 Why use this version?
-Use this version if the original crashes for you or if you want to self-host it easily via Docker.
-
-### Changes & Fixes
-1.  **Dockerized:** packaged with Streamlit for easy self-hosting (or running on Render).
-*So I could have a fast private version in my own Docker*
-2.  **Fix (FW 1.6+):** Updated the file header check (`1572` vs `2324` bytes) to support newer firmware.
-*We used my current Firmware version 1.9.2 for testing but Gemini keeps insisting 1.6+ in it's drafts. Anyway the problem was that after version 1.6 the project file sizes became larger than accounted for. Gemini's fix was to cut off the extra data assuming it would be new settings we won't need for MIDI export.*
-3.  **Fix (Crash):** Patched the `midiutil` library to prevent `IndexError` crashes caused by "Orphan Note-Offs" (common in some tracking workflows).
-*So I have a lot of patterns that start with Note-Offs on all tracks. I do this to stop all samples (or instruments over MIDI) from playing, since I don't always have room for that in the former pattern. The original tool didn't like that, because there were no notes being triggered in that pattern before the Note-Offs.*
+## 🚀 Key Features & Fixes
+* **12-Track & Legacy Support:** Fully compatible with modern Polyend Tracker 12-track firmware payloads (`0x2428` offsets), featuring dynamic backward compatibility for legacy 8-track projects and mixed-firmware `.mtp` archives.
+* **Polyphonic Chord FX Translation:** Accurately parses the internal Chord FX (Type ID `0x0E`) and generates simultaneous multi-note MIDI arrays for perfect polyphony.
+* **Dynamic Naming Output:** Automatically strips your original `.zip` or `.mtp` extension and outputs a cleanly formatted `[filename]_convertedmidi.zip`.
+* **Fix (FW 1.6+ Headers):** Updated the file header check to support newer firmware payload sizes.
+* **Fix (Orphan Note-Offs):** Patched the `midiutil` library to prevent `IndexError` crashes caused by patterns starting with Note-Offs on all tracks (common in sample-choking tracking workflows).
 
 ## 🛠️ Usage
 
-
 ### Option 1: Docker (Recommended)
-You can run this locally on any machine with Docker.
+You can run this locally on any machine with Docker (like a Synology NAS).
 
 ```bash
-docker build -t polymidi .
-docker run -d -p 8501:8501 polymidi
+sudo docker build -t polyend_tracker_image .
+sudo docker run -d -p 8501:8501 --name polyend_converter polyend_tracker_image
 ```
-Then open http://localhost:8501 in your browser.
+Access the web interface at http://localhost:8501. Upload your zipped project folder to generate and download the .mid conversions.
 
-Option 2: Deploy to Cloud
+### Option 2: Deploy to Cloud
 You can host this for free on Render.com (for personal use or sharing).
-
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy)
 
-## CREDITS & LICENSE
+## 📜 Credits & License
 * **Original Tool:** Created by [DataGreed](https://github.com/DataGreed/polyendtracker-midi-export).
-
-* **Maintenance & Dockerization:** SaturnsGithubSaga 
-
-* **Fix Methodology:** The midiutil patch was developed by analyzing specific crash logs related to pattern clean-up commands.
+* **Maintenance & Dockerization:** SaturnsGithubSaga.
+* **Documentation:** Deep technical documentation for the `.mtp` hex structure is located in `docs/TRACKER_MTP_SPECS.md`.
 
 This project is open-source and follows the license of the original repository.
-
-

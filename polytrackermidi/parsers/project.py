@@ -71,16 +71,16 @@ class Project:
     BPM_BYTES_LENGTH = 4    # it's a 32bit float. The 40-800 and limit and 0.1 precision are artificial
 
     @staticmethod
-    def from_bytes(data: bytes, patterns_bytes=Dict[int,bytes]) -> "Project":
+    def from_bytes(data: bytes, patterns_bytes: Dict[int, bytes]) -> "Project":
         """
         Constructs a project object from bytes extracted from project file.
         :param data:
-        :param patterns_bytes: a list of bytes for each of projects
+        :param patterns_bytes: a dict of bytes for each of projects
         patterns extracted from pattern files. Note: expects full file
         byte representation without offsets.
         :return:
         """
-        expected_length = Project.OFFSET_END - Project.OFFSET_START  # 6152 or 769*8 just for sanity check
+        expected_length = Project.OFFSET_END - Project.OFFSET_START  # 1572 bytes
 
         # NOTE: Newer firmware (1.6+) increased project file size.
         # We slice the data to the expected legacy length to prevent errors.
@@ -96,25 +96,26 @@ class Project:
         # and save them in a dict tha maps pattern number to Pattern object
         # so it can be used later to construct a song
         for key, value in patterns_bytes.items():
-            patterns_mapping[key] = Pattern.from_bytes(value[Pattern.OFFSET_START:Pattern.OFFSET_END])
+            patterns_mapping[key] = Pattern.from_bytes(value[Pattern.OFFSET_START:])
 
-        bpm = Project.bpm_from_bytes(data[Project.BPM_OFFSET_START:Project.BPM_OFFSET_START+Project.BPM_BYTES_LENGTH])
+        # Extract pattern chain using defined hex offsets (0x10 to 0x10f)
+        pattern_chain_data = data[Project.PATTERN_CHAIN_OFFSET : Project.PATTERN_CHAIN_END]
+        pattern_chain = Project.pattern_chain_from_bytes(pattern_chain_data)
 
-        pattern_chain = Project.pattern_chain_from_bytes(data[Project.PATTERN_CHAIN_OFFSET:Project.PATTERN_CHAIN_END])
+        # Extract BPM using defined hex offsets (0x1c0 to 0x1c4)
+        bpm_data = data[Project.BPM_OFFSET_START : Project.BPM_OFFSET_START + Project.BPM_BYTES_LENGTH]
+        bpm = Project.bpm_from_bytes(bpm_data)
 
-        # todo: extract from project files footer
-        # tracker project files actually store file names inside of them, but
-        # the problem is that it seems to be buggy, since a lot of times i see
-        # part of the previous project names in new projects with shorter names.
-        # not sure if it's actually possible to unpack a real, not mangled name
-        # from a project file.
         name = "MyProject"
 
-        return Project(name=name,
-                       song=Song(pattern_chain=pattern_chain,
-                                 pattern_mapping=patterns_mapping,
-                                 bpm=bpm),
-                       )
+        return Project(
+            name=name,
+            song=Song(
+                pattern_chain=pattern_chain,
+                pattern_mapping=patterns_mapping,
+                bpm=bpm
+            ),
+        )
 
     @staticmethod
     def pattern_chain_from_bytes(data: bytes) -> List[int]:
